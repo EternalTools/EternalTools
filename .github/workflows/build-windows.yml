@@ -1,0 +1,104 @@
+# Gera o EternalTools.exe nos servidores do GitHub: quem baixa nao precisa de Python.
+# Builds EternalTools.exe on GitHub's servers, so whoever downloads it does not need Python.
+#
+# Roda sozinho quando sai uma versao (tag "v...") e quando o EternalTools pede o .exe de uma versao que ja saiu.
+# Para testar sem publicar nada: aba "Actions" > "Gerar EternalTools.exe" > "Run workflow" (o resultado fica em "Artifacts").
+name: Gerar EternalTools.exe
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  repository_dispatch:
+    types: [gerar-exe]
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.client_payload.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  PYTHONUTF8: "1"
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      # O codigo tem de ser o da versao pedida: a primeira do CHANGELOG
+      - name: Conferir a versao
+        run: |
+          $linha = (Select-String -Path CHANGELOG.md -Pattern '^##\s+v?(\d+(\.\d+)+)' | Select-Object -First 1)
+          $versao = $linha.Matches[0].Groups[1].Value
+          "VERSAO=$versao" | Add-Content $env:GITHUB_ENV
+          if ($env:TAG -and $env:TAG -ne "v$versao") { throw "O codigo e da $versao, mas o pedido foi para $env:TAG" }
+
+      - name: Instalar componentes
+        run: python -m pip install --upgrade pyinstaller -r requirements.txt "PySide6==6.12.0" certifi
+
+      - name: Gerar o programa
+        run: python -m PyInstaller EternalTools.spec --noconfirm --clean
+
+      - name: Autoteste do .exe
+        run: |
+          $p = Start-Process "dist\EternalTools\EternalTools.exe" -ArgumentList "--autoteste", "`"$PWD\autoteste.txt`"" -PassThru
+          $null = $p.Handle
+          $acabou = $p.WaitForExit(600000)
+          if (Test-Path autoteste.txt) { Get-Content autoteste.txt -Encoding utf8 }
+          if (-not $acabou) { $p.Kill(); throw "O programa nao terminou o autoteste em 10 minutos" }
+          if ($p.ExitCode -ne 0) { throw "O autoteste falhou (codigo $($p.ExitCode))" }
+
+      - name: Juntar os arquivos
+        run: |
+          foreach ($a in "README.md", "README.pt-BR.md", "CHANGELOG.md", "LICENSE", "CREDITS.md", "icone.png") {
+            if ((Test-Path $a) -and -not (Test-Path "dist\EternalTools\_internal\$a")) { Copy-Item $a "dist\EternalTools\" }
+          }
+          python -c "import shutil; shutil.make_archive('EternalTools-Windows-pasta', 'zip', 'dist', 'EternalTools')"
+
+      - name: Gerar o instalador
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersao=$env:VERSAO" EternalTools.iss
+          if ($LASTEXITCODE -ne 0) { throw "O Inno Setup falhou" }
+          Copy-Item dist\EternalTools-Instalador.exe .
+
+      - name: Conferir o instalador (instala, abre o autoteste e desinstala)
+        run: |
+          $p = Start-Process .\EternalTools-Instalador.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=instalacao.txt" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "O instalador nao terminou" }
+          if ($p.ExitCode -ne 0) { Get-Content instalacao.txt; throw "O instalador falhou (codigo $($p.ExitCode))" }
+          $pasta = "$env:LOCALAPPDATA\Programs\EternalTools"
+          Start-Sleep 5                      # numa instalacao silenciosa, o EternalTools abre sozinho no fim
+          $aberto = Get-Process EternalTools -ErrorAction SilentlyContinue
+          if (-not $aberto) { throw "O EternalTools nao abriu depois de instalar" }
+          $aberto | Stop-Process -Force
+          $p = Start-Process "$pasta\EternalTools.exe" -ArgumentList "--autoteste", "`"$PWD\autoteste2.txt`"" -PassThru
+          $null = $p.Handle
+          if (-not $p.WaitForExit(120000) -or $p.ExitCode -ne 0) { throw "O programa instalado nao passou no autoteste" }
+          Start-Process "$pasta\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait
+          if (Test-Path "$pasta\EternalTools.exe") { throw "A desinstalacao deixou o programa" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: EternalTools-Windows
+          path: |
+            EternalTools-Windows-pasta.zip
+            EternalTools-Instalador.exe
+
+      - name: Colocar na Release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create $env:TAG --verify-tag --title "EternalTools $env:VERSAO" --generate-notes }
+          gh release upload $env:TAG EternalTools-Windows-pasta.zip EternalTools-Instalador.exe --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Nao consegui enviar o arquivo para a Release" }

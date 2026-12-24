@@ -1,0 +1,3 @@
+PySide6==6.12.0
+# so para refazer os sons (gerar_sons.py):
+# numpy
