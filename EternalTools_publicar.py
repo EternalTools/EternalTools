@@ -14,8 +14,8 @@ from __future__ import annotations
 import re
 from concurrent.futures import ThreadPoolExecutor
 
-from PySide6.QtCore import QSize, Qt, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QIcon, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QSplitter,
                                QStackedWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
@@ -42,6 +42,117 @@ QProgressBar { background: #26262a; border: none; border-radius: 4px; height: 8p
 QProgressBar::chunk { background: #40c4f0; border-radius: 4px; }
 QSplitter::handle { background: transparent; }
 """
+
+
+class AssistenteSocial(QDialog):
+    """
+    A imagem do social preview só pode ser enviada pelo site do GitHub. Esta janelinha fica por cima do navegador com o
+    passo a passo, percebe sozinha quando a imagem entrou e passa para a próxima ferramenta que ainda não tem.
+    """
+    A_CADA_MS = 4000
+
+    def __init__(self, dona: QWidget, itens: list, atual: str, consultar):
+        """itens: [(repo, nome, imagem)]. consultar(repos, pronto): chama pronto({repo: bool}) quando souber."""
+        super().__init__(dona, Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowCloseButtonHint)
+        self.itens, self.consultar = itens, consultar
+        self.no_ar: dict = {}
+        self.i = next((k for k, it in enumerate(itens) if it[0] == atual), 0)
+        self.setWindowTitle("Social preview")
+        self.setStyleSheet(ESTILO)
+        self.setFixedWidth(400)
+        lay = QVBoxLayout(self)
+        lay.setSpacing(10)
+        self.lb_nome = QLabel()
+        self.lb_img = QLabel()
+        self.lb_img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lb_passos = QLabel(_t(
+            "<b>1.</b> Na página, em <b>Social preview</b>, clique em <b>Edit</b> ▸ <b>Upload an image…</b><br>"
+            "<b>2.</b> No campo <b>Nome</b>, cole o caminho (<b>Ctrl+V</b>) e aperte <b>Enter</b>.<br>"
+            "O caminho da imagem já está copiado."))
+        self.lb_passos.setWordWrap(True)
+        self.lb_estado = QLabel()
+        self.lb_estado.setWordWrap(True)
+        botoes = QHBoxLayout()
+        self.bt_pagina = QPushButton(_t("Abrir a página ↗"))
+        self.bt_copiar = QPushButton(_t("Copiar caminho"))
+        self.bt_proxima = QPushButton(_t("Próxima ▸"))
+        for b, fazer in ((self.bt_pagina, self.abrir_pagina), (self.bt_copiar, self.copiar), (self.bt_proxima, self.proxima)):
+            b.setAutoDefault(False)
+            b.clicked.connect(fazer)
+            botoes.addWidget(b)
+        for w in (self.lb_nome, self.lb_img, self.lb_passos, self.lb_estado):
+            lay.addWidget(w)
+        lay.addLayout(botoes)
+        self.relogio = QTimer(self)
+        self.relogio.setInterval(self.A_CADA_MS)
+        self.relogio.timeout.connect(self.conferir)
+        self.mostrar()
+
+    @property
+    def repo(self) -> str:
+        return self.itens[self.i][0]
+
+    def faltam(self) -> list:
+        """As que se sabe que ainda não têm imagem, a partir da atual."""
+        ordem = list(range(self.i + 1, len(self.itens))) + list(range(self.i))
+        return [k for k in ordem if self.no_ar.get(self.itens[k][0]) is False]
+
+    def mostrar(self):
+        _repo, nome, imagem = self.itens[self.i]
+        self.lb_nome.setText(f"<span style='font-size:13pt;font-weight:600'>{nome}</span>")
+        self.lb_img.setPixmap(QPixmap(str(imagem)).scaledToWidth(360, Qt.TransformationMode.SmoothTransformation))
+        self._estado()
+        self.adjustSize()
+
+    def _estado(self):
+        pronta, faltam = self.no_ar.get(self.repo), self.faltam()
+        self.lb_passos.setVisible(not pronta)
+        texto = (_t("✓ A imagem está no ar.") if pronta else _t("⟳ Esperando a imagem entrar…"))
+        if faltam:
+            texto += "  " + _t("Faltam {n}.", n=len(faltam) + (not pronta))
+        elif pronta:
+            texto += "  " + _t("Todas prontas!")
+        self.lb_estado.setText(texto)
+        self.lb_estado.setStyleSheet("color:#7ddc8c" if pronta else "color:#a0a0a8")
+        self.bt_proxima.setEnabled(bool(faltam))
+        if pronta and not faltam:
+            self.relogio.stop()
+
+    def comecar(self):
+        """Abre a página da atual e passa a conferir. A janela fica no canto, sem cobrir o botão Edit."""
+        self.show()
+        area = self.screen().availableGeometry()
+        self.move(area.right() - self.width() - 24, area.bottom() - self.height() - 60)
+        self.relogio.start()
+        self.conferir()
+        self.abrir_pagina()
+
+    def abrir_pagina(self):
+        self.copiar()
+        # o "text fragment" faz o navegador rolar até o trecho; os que não conhecem só abrem a página
+        QDesktopServices.openUrl(QUrl(f"https://github.com/{self.repo}/settings#:~:text=Social%20preview"))
+
+    def copiar(self):
+        QGuiApplication.clipboard().setText(str(self.itens[self.i][2]))
+
+    def proxima(self):
+        faltam = self.faltam()
+        if faltam:
+            self.i = faltam[0]
+            self.mostrar()
+            self.relogio.start()
+            self.abrir_pagina()
+
+    def conferir(self):
+        self.consultar([it[0] for it in self.itens], self.chegou)
+
+    def chegou(self, no_ar: dict):
+        self.no_ar.update(no_ar)
+        self._estado()
+
+    def done(self, codigo):
+        self.relogio.stop()
+        super().done(codigo)
 
 
 class DialogoConectar(QDialog):
@@ -143,6 +254,7 @@ class DialogoPublicar(QDialog):
         self.comparacao = None                   # a comparação que vale (as outras são ignoradas)
         self.url_final = ""
         self.situacoes = {}
+        self.assistente = self._consulta_social = None
         self.setWindowTitle(_t("Publicar - ") + TITULO)
         self.setStyleSheet(ESTILO)
         self.resize(1120, 720)
@@ -249,8 +361,8 @@ class DialogoPublicar(QDialog):
         self.bt_abrir.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(self.url_final)))
         self.bt_abrir.hide()
         self.bt_social = ui_curto(QPushButton(), "Social preview ↗", _t(
-            "A imagem que aparece quando alguém compartilha o link do repositório. Abre a página de configurações dele e "
-            "copia o caminho da imagem."))
+            "A imagem que aparece quando alguém compartilha o link do repositório. O GitHub só a aceita pelo site: abre a "
+            "página certa, com um passo a passo que fica por cima do navegador e avisa quando a imagem entrou."))
         self.bt_social.setAutoDefault(False)
         self.bt_social.clicked.connect(self.abrir_social_preview)
         self.bt_social.hide()
@@ -536,15 +648,17 @@ class DialogoPublicar(QDialog):
         self.bt_social.setVisible(plano.existe and github.social_preview(plano.versao) is not None)
 
         publicada = plano.release_publicada
-        self.ck_release.setText(f"Release {plano.tag}" + (" ✓" if publicada else ""))
+        novo = github.texto_novo(plano)
+        self.ck_release.setText(_t("Texto da Release {tag}", tag=plano.tag) if publicada else f"Release {plano.tag}")
         self.ck_release.setToolTip(ui_dica(
-            _t("Já publicada.") if publicada else
+            _t("A Release já está publicada. Marque para trocar o texto dela pelo que está abaixo.") if publicada else
             _t("A tag {tag} já existe no GitHub sem Release: a Release vai apontar para o commit dela, não para o novo.",
                tag=plano.tag) if plano.tag_solta else
             _t("Publica a versão, com as novidades abaixo, na página de Releases.")))
-        self.ck_release.setEnabled(not publicada)
-        self.ck_release.setChecked(not publicada and not plano.versao_antiga and not plano.tag_solta)
-        self.tx_notas.setPlainText((plano.release or {}).get("body") or "" if publicada else plano.notas)
+        self.ck_release.setEnabled(True)
+        self.ck_release.setChecked(bool(novo) if publicada else not plano.versao_antiga and not plano.tag_solta)
+        self.tx_notas.setPlainText((novo or plano.release.get("body") or "") if publicada else plano.notas)
+        self._release_mudou(self.ck_release.isChecked())
         self._ver_previa(True)
         self._mostrar_exe()
         self._atualizar_botao()
@@ -571,12 +685,24 @@ class DialogoPublicar(QDialog):
         self.ck_exe.setChecked(pode and (p.pode_pedir_exe or not p.github_gera_exe))
 
     def abrir_social_preview(self):
-        """O GitHub só aceita essa imagem pelo site: abre a página certa e deixa o caminho pronto para colar."""
-        imagem = github.social_preview(self.plano.versao)
-        QGuiApplication.clipboard().setText(str(imagem))
-        QDesktopServices.openUrl(QUrl(f"https://github.com/{self.plano.repo}/settings"))
-        self._estado(_t("Caminho da imagem copiado. No site: Social preview ▸ Edit ▸ Upload an image, cole (Ctrl+V) em "
-                        "Nome e abra."), "#e8e8ec")
+        """O passo a passo, começando pela ferramenta escolhida e passando pelas outras já publicadas."""
+        itens = [(self.repo_de(f), f.titulo, github.social_preview(f.atual)) for f in self.ferramentas
+                 if (self.situacoes.get(f.id) or {}).get("existe") and github.social_preview(f.atual)]
+        if self.plano.repo not in [it[0] for it in itens]:
+            itens.insert(0, (self.plano.repo, self.plano.versao.nome, github.social_preview(self.plano.versao)))
+
+        def consultar(repos, pronto):
+            if self._consulta_social is None:
+                def fim(resposta=None):
+                    self._consulta_social = None
+                    if resposta and self.assistente is not None:
+                        pronto(resposta)
+                self._consulta_social = self._rodar(
+                    lambda t: github.social_preview_no_ar(self.fabrica(self.chave, t.cancelado), repos), fim, lambda _e: fim())
+        if self.assistente is not None:
+            self.assistente.close()
+        self.assistente = AssistenteSocial(self, itens, self.plano.repo, consultar)
+        self.assistente.comecar()
 
     def _ver_previa(self, sim: bool):
         """Alterna entre as novidades formatadas (como no GitHub) e o texto para editar."""
@@ -602,17 +728,20 @@ class DialogoPublicar(QDialog):
 
     def escolha(self) -> github.Escolha:
         p = self.plano
-        release = self.ck_release.isEnabled() and self.ck_release.isChecked()
+        marcada = self.ck_release.isEnabled() and self.ck_release.isChecked()
+        release = marcada and not p.release_publicada
         exe = self.ck_exe.isEnabled() and self.ck_exe.isChecked() and (release or p.release_publicada)
         return github.Escolha(self._marcados("enviar"), self._marcados("apagar"), release, self.tx_notas.toPlainText(),
                               exe and not p.pode_pedir_exe, exe and p.pode_pedir_exe,
-                              not p.existe and bool(self.cb_privado.currentData()))
+                              not p.existe and bool(self.cb_privado.currentData()),
+                              trocar_texto=marcada and p.release_publicada)
 
     def _atualizar_botao(self, *_):
         p, pode = self.plano, False
         if p and not self.publicando:
             e = self.escolha()
-            pode = bool(e.enviar) if not p.existe else bool(e.enviar or e.apagar or e.release or e.anexar_exe or e.pedir_exe)
+            pode = bool(e.enviar) if not p.existe else bool(e.enviar or e.apagar or e.release or e.anexar_exe or e.pedir_exe
+                                                                or e.trocar_texto)
         self.bt_publicar.setEnabled(pode)
         self.bt_publicar.setText(_t("Criar e publicar") if p and not p.existe else _t("Publicar"))
         livre = not self.publicando
@@ -634,6 +763,8 @@ class DialogoPublicar(QDialog):
             linhas.append(_t("• Apaga {n} arquivo(s) do GitHub", n=len(e.apagar)))
         if e.release:
             linhas.append(_t("• Publica a Release {tag}", tag=p.tag))
+        if e.trocar_texto:
+            linhas.append(_t("• Troca o texto da Release {tag}", tag=p.tag))
         if e.anexar_exe:
             linhas.append(_t("• Envia o programa pronto ({zip})", zip=github.nome_do_zip(p.versao)))
         if e.pedir_exe:
@@ -666,6 +797,8 @@ class DialogoPublicar(QDialog):
         partes = [_t("✓ Publicado em {repo}", repo=r.repo)]
         if r.conferidos:
             partes.append(_t("{n} arquivo(s) conferidos no GitHub", n=r.conferidos))
+        if r.texto:
+            partes.append(_t("texto da Release trocado"))
         if r.anexo:
             partes.append(r.anexo)
         if r.pedido:

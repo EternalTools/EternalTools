@@ -13,6 +13,10 @@
   <a href="https://github.com/EternalTools/EternalTools/releases/latest/download/EternalTools-Instalador.exe"><b>⬇ Baixar o EternalTools para Windows</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/demo.gif" alt="Instalando e abrindo uma ferramenta no EternalTools" width="760">
+</p>
+
 ## Como instalar
 
 1. Baixe o **EternalTools-Instalador.exe** no link acima e abra.
@@ -120,12 +124,14 @@ Primeiro, marque **Publicar** nas Opções. O botão da nuvem (ou "⋯" ▸ **Pu
 - **Só no GitHub:** arquivos que não existem mais na pasta. Ficam lá, a não ser que você marque.
 - **Release:** sai como `v<versão>`, com um resumo das novidades desde a última publicada, o texto completo do
   CHANGELOG numa seção que abre e fecha, e como usar. Na primeira publicação, vem a descrição do README. Se a pasta
-  tiver um `RELEASE-<versão>.md`, o texto dele é usado no lugar.
+  tiver um `RELEASE-<versão>.md`, o texto dele é usado no lugar. Para trocar o texto de uma versão
+  que já saiu, marque **Texto da Release**.
 - **.exe:** se a ferramenta tem a receita `.github/workflows/build-windows.yml`, o GitHub gera o programa em alguns
   minutos, inclusive para uma versão que já saiu sem ele. Sem a receita, vai a pasta `dist\<Nome>` num zip, se ela não
   for mais velha que o código. É o `<Nome>-Windows-pasta.zip` que o EternalTools instala no computador das pessoas.
 - **Social preview ↗:** a imagem que aparece quando alguém compartilha o link. O GitHub só aceita pelo site; com um
-  `docs/social-preview.png` (1280×640) na pasta, o botão abre a página certa e copia o caminho para você colar.
+  `docs/social-preview.png` (1280×640) na pasta, o botão abre um passo a passo por cima do navegador: leva à parte certa
+  da página, deixa o caminho copiado, avisa quando a imagem entrou e passa para a próxima ferramenta sem imagem.
 - **Nunca vão:** `build`, `dist`, cache, vídeos, ISOs, executáveis soltos, arquivos de chave e o que estiver no `.gitignore`
   da ferramenta.
 

@@ -99,6 +99,27 @@ class TestJanela(unittest.TestCase):
         self.assertTrue(j.plano.release_publicada)
         self.assertFalse(j.bt_publicar.isEnabled())                 # em dia: não sobra nada para publicar
 
+    def test_texto_de_uma_release_que_ja_saiu(self):
+        j = self.abrir("EternalUm")
+        self.parada(j)
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            j.publicar()
+            self.parada(j)
+        self.assertTrue(j.ck_release.isEnabled())
+        self.assertFalse(j.ck_release.isChecked())                  # nada a trocar: só se a pessoa quiser
+        (j.plano.versao.raiz / "RELEASE-1.0.md").write_text("Texto escrito à mão", encoding="utf-8")
+        j.comparar()
+        self.parada(j)
+        self.assertTrue(j.ck_release.isChecked())
+        self.assertEqual(j.tx_notas.toPlainText(), "Texto escrito à mão")
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes) as q:
+            j.publicar()
+            self.parada(j)
+        self.assertIn("v1.0", q.call_args.args[2])
+        r = self.falso.repos["eternaltools/eternalum"].releases
+        self.assertEqual((len(r), r[0]["body"]), (1, "Texto escrito à mão"))
+        self.assertFalse(j.ck_release.isChecked())
+
     def test_social_preview(self):
         j = self.abrir("EternalDois")
         self.parada(j)
@@ -109,10 +130,34 @@ class TestJanela(unittest.TestCase):
         j.comparar()
         self.parada(j)
         self.assertFalse(j.bt_social.isHidden())
+        um = self.pasta / "EternalUm-1.0" / "docs" / "social-preview.png"
+        um.parent.mkdir()
+        um.write_bytes(b"png")
+        self.falso.novo("EternalTools/EternalUm").semear({"README.md": b"x"})
+        j._buscar_situacoes()
+        self.parada(j)
         with mock.patch.object(pub.QDesktopServices, "openUrl") as abrir:
             j.bt_social.click()
-        self.assertEqual(abrir.call_args.args[0].toString(), "https://github.com/EternalTools/EternalDois/settings")
-        self.assertEqual(self.app.clipboard().text(), str(imagem))
+            a = j.assistente
+            self.assertTrue(abrir.call_args.args[0].toString().startswith("https://github.com/EternalTools/EternalDois/settings#"))
+            self.assertEqual(self.app.clipboard().text(), str(imagem))
+            self.parada(j)
+            self.assertEqual(a.no_ar, {"EternalTools/EternalDois": False, "EternalTools/EternalUm": False})
+            self.assertFalse(a.lb_passos.isHidden())
+            self.falso.repos["eternaltools/eternaldois"].imagem = True            # a pessoa enviou pelo site
+            a.conferir()
+            self.parada(j)
+            self.assertTrue(a.lb_passos.isHidden())
+            self.assertIn("✓", a.lb_estado.text())
+            a.bt_proxima.click()
+            self.assertIn("/EternalUm/settings", abrir.call_args.args[0].toString())
+            self.assertEqual(self.app.clipboard().text(), str(um))
+            self.falso.repos["eternaltools/eternalum"].imagem = True
+            a.conferir()
+            self.parada(j)
+            self.assertFalse(a.relogio.isActive())                  # tudo pronto: para de perguntar
+            self.assertFalse(a.bt_proxima.isEnabled())
+        a.close()
 
     def test_so_no_github_vem_desmarcado(self):
         j = self.abrir("EternalDois")

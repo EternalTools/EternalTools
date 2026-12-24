@@ -1,5 +1,27 @@
 # Novidades / Changelog
 
+## 1.6.3
+
+**Português**
+
+- Publicar no GitHub: o botão **Social preview** ganhou um passo a passo que fica por cima do navegador. Ele abre a página na parte certa, deixa o caminho da imagem copiado, percebe sozinho quando a imagem entrou e passa para a próxima ferramenta que ainda não tem.
+- O README ganhou imagens do programa.
+
+**English**
+
+- Publishing to GitHub: the **Social preview** button now has a step-by-step that stays on top of the browser. It opens the page at the right spot, copies the image path, notices by itself when the image is in and moves on to the next tool without one.
+- The README now has pictures of the program.
+
+## 1.6.2
+
+**Português**
+
+- Publicar no GitHub: dá para trocar o texto de uma Release que já saiu, em **Texto da Release**. A opção já vem marcada quando o texto da pasta é diferente do que está no GitHub, ou quando a página ainda não indica o EternalTools como o jeito mais fácil de instalar.
+
+**English**
+
+- Publishing to GitHub: the text of an already published release can be replaced, under **Text of release**. The option comes checked when the text in the folder differs from the one on GitHub, or when the page does not yet point to EternalTools as the easiest way to install.
+
 ## 1.6.1
 
 **Português**

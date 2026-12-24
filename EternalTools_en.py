@@ -402,12 +402,30 @@ EN = {
         "Compare again",
     "Novidades (Markdown)":
         "What's new (Markdown)",
-    "A imagem que aparece quando alguém compartilha o link do repositório. Abre a página de configurações dele e copia "
-    "o caminho da imagem.":
-        "The image shown when someone shares the repository's link. Opens its settings page and copies the image's path.",
-    "Caminho da imagem copiado. No site: Social preview ▸ Edit ▸ Upload an image, cole (Ctrl+V) em Nome e abra.":
-        "Image path copied. On the website: Social preview ▸ Edit ▸ Upload an image, paste (Ctrl+V) into File name and "
-        "open.",
+    "A imagem que aparece quando alguém compartilha o link do repositório. O GitHub só a aceita pelo site: abre a "
+    "página certa, com um passo a passo que fica por cima do navegador e avisa quando a imagem entrou.":
+        "The image shown when someone shares the repository's link. GitHub only accepts it through the website: opens the "
+        "right page, with a step-by-step that stays on top of the browser and tells you when the image is in.",
+    "<b>1.</b> Na página, em <b>Social preview</b>, clique em <b>Edit</b> ▸ <b>Upload an image…</b><br>"
+    "<b>2.</b> No campo <b>Nome</b>, cole o caminho (<b>Ctrl+V</b>) e aperte <b>Enter</b>.<br>"
+    "O caminho da imagem já está copiado.":
+        "<b>1.</b> On the page, under <b>Social preview</b>, click <b>Edit</b> ▸ <b>Upload an image…</b><br>"
+        "<b>2.</b> In the <b>File name</b> field, paste the path (<b>Ctrl+V</b>) and press <b>Enter</b>.<br>"
+        "The image path is already copied.",
+    "Abrir a página ↗":
+        "Open the page ↗",
+    "Copiar caminho":
+        "Copy path",
+    "Próxima ▸":
+        "Next ▸",
+    "✓ A imagem está no ar.":
+        "✓ The image is live.",
+    "⟳ Esperando a imagem entrar…":
+        "⟳ Waiting for the image…",
+    "Faltam {n}.":
+        "{n} to go.",
+    "Todas prontas!":
+        "All done!",
     "Prévia das novidades":
         "Preview of the notes",
     "Prévia":
@@ -494,8 +512,16 @@ EN = {
         "Connect…",
     "✗ tem uma chave ou senha: {tipo}":
         "✗ contains a key or password: {tipo}",
-    "Já publicada.":
-        "Already published.",
+    "A Release já está publicada. Marque para trocar o texto dela pelo que está abaixo.":
+        "The release is already published. Check to replace its text with the one below.",
+    "Texto da Release {tag}":
+        "Text of release {tag}",
+    "• Troca o texto da Release {tag}":
+        "• Replaces the text of release {tag}",
+    "texto da Release trocado":
+        "release text replaced",
+    "Trocando o texto da Release…":
+        "Replacing the release text…",
     "sem .exe: rode o Gerar_EXE.bat":
         "no .exe: run Gerar_EXE.bat",
     "A tag {tag} já existe no GitHub sem Release: a Release vai apontar para o commit dela, não para o novo.":

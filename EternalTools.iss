@@ -2,13 +2,13 @@
 ; EternalTools.iss - receita do Inno Setup 6 para o EternalTools-Instalador.exe.
 ;
 ; Quem roda e o GitHub (.github\workflows\build-windows.yml). Para gerar aqui, com o dist\EternalTools pronto:
-;     ISCC.exe /DVersao=1.6.1 EternalTools.iss   ->  dist\EternalTools-Instalador.exe
+;     ISCC.exe /DVersao=1.6.3 EternalTools.iss   ->  dist\EternalTools-Instalador.exe
 ;
 ; Instala so para a pessoa, em %LOCALAPPDATA%\Programs\EternalTools: nao pede senha de administrador e o proprio
 ; EternalTools consegue se atualizar. As ferramentas ficam em %LOCALAPPDATA%\EternalTools, fora daqui.
 
 #ifndef Versao
-  #define Versao "1.6.1"
+  #define Versao "1.6.3"
 #endif
 
 [Setup]

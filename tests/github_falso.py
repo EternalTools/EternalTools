@@ -21,7 +21,7 @@ class Repo:
     def __init__(self, nome, privado=False):
         self.nome, self.privado = nome, privado
         self.blobs, self.arvores, self.commits = {}, {}, {}      # árvores: {sha: {caminho: (modo, sha)}} (achatadas)
-        self.refs, self.releases = {}, []
+        self.refs, self.releases, self.imagem = {}, [], False
 
     def blob(self, dados):
         sha = git_sha("blob", dados)
@@ -121,6 +121,10 @@ class GitHubFalso:
         if caminho == "/user":
             return 200, {"login": "Moguel0818"}
         d = json.loads(corpo) if corpo and "/assets" not in caminho else {}
+        if caminho == "/graphql":
+            pedidos = re.findall(r'(r\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\)', d["query"])
+            achados = {k: self.repos.get(f"{dono}/{nome}".lower()) for k, dono, nome in pedidos}
+            return 200, {"data": {k: r and {"usesCustomOpenGraphImage": r.imagem} for k, r in achados.items()}}
         m = re.fullmatch(r"/orgs/([^/]+)/repos|/user/repos", caminho)
         if m and metodo == "POST":
             nome = f"{m.group(1) or 'Moguel0818'}/{d['name']}"

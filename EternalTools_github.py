@@ -603,6 +603,7 @@ TEXTOS_DA_RELEASE = {        # a página de Releases sai sempre nos dois idiomas
            "exe": "**Jeito mais fácil:** instale pelo [EternalTools](https://github.com/EternalTools/EternalTools/releases/"
                   "latest), que também cuida do FFmpeg e das atualizações.\n\n**Ou só esta ferramenta:** baixe `{zip}` aqui "
                   "embaixo, em **Assets**, extraia a pasta e abra o `{nome}.exe`.",
+           "exe_1_5": "1. Baixe `{zip}` aqui embaixo, em **Assets**, e extraia a pasta.\n2. Abra o `{nome}.exe`.",
            "codigo": "1. Baixe **Source code (zip)** aqui embaixo, em **Assets**, e extraia a pasta.\n"
                      "2. Dê dois cliques em `Iniciar_{nome}.bat`. Precisa do [Python 3](https://www.python.org/downloads/) "
                      "(na instalação, marque **Add python.exe to PATH**); o resto ele instala na primeira vez.",
@@ -612,6 +613,7 @@ TEXTOS_DA_RELEASE = {        # a página de Releases sai sempre nos dois idiomas
            "exe": "**The easiest way:** install it from [EternalTools](https://github.com/EternalTools/EternalTools/releases/"
                   "latest), which also takes care of FFmpeg and updates.\n\n**Or just this tool:** download `{zip}` below, "
                   "under **Assets**, extract the folder and open `{nome}.exe`.",
+           "exe_1_5": "1. Download `{zip}` below, under **Assets**, and extract the folder.\n2. Open `{nome}.exe`.",
            "codigo": "1. Download **Source code (zip)** below, under **Assets**, and extract the folder.\n"
                      "2. Double-click `Iniciar_{nome}.bat`. It needs [Python 3](https://www.python.org/downloads/) "
                      "(check **Add python.exe to PATH** when installing); it installs the rest the first time.",
@@ -726,6 +728,17 @@ def social_preview(v: Versao) -> Path | None:
     """
     p = v.raiz / "docs" / "social-preview.png"
     return p if p.is_file() else None
+
+
+def social_preview_no_ar(gh: GitHub, repos: list) -> dict:
+    """{repo: True/False}: quais repositórios já têm a imagem própria (e não a automática do GitHub). A API só lê."""
+    validos = [r for r in repos if REPO_VALIDO.fullmatch(r)]
+    if not validos:
+        return {}
+    campos = " ".join(f'r{i}: repository(owner: "{r.split("/")[0]}", name: "{r.split("/")[1]}") '
+                      "{ usesCustomOpenGraphImage }" for i, r in enumerate(validos))
+    dados = (gh.pedir("POST", "/graphql", {"query": "query { " + campos + " }"}, repetir=True)[0] or {}).get("data") or {}
+    return {r: bool(dados[f"r{i}"]["usesCustomOpenGraphImage"]) for i, r in enumerate(validos) if dados.get(f"r{i}")}
 
 
 def nome_do_zip(v: Versao) -> str:
@@ -926,6 +939,7 @@ class Escolha:
     anexar_exe: bool = False
     pedir_exe: bool = False          # o GitHub gera o .exe de uma versão que já saiu
     privado: bool = False            # só para repositório novo
+    trocar_texto: bool = False       # notas vira o texto da Release que já está publicada
 
 
 @dataclass
@@ -936,6 +950,7 @@ class Resultado:
     release_url: str = ""
     anexo: str = ""
     pedido: bool = False             # o GitHub começou a gerar o .exe
+    texto: bool = False              # o texto da Release publicada foi trocado
 
     @property
     def url(self) -> str:
@@ -992,6 +1007,10 @@ def publicar(gh: GitHub, plano: Plano, escolha: Escolha, avisar=None) -> Resulta
         elif escolha.pedir_exe and plano.pode_pedir_exe:
             _pedir_exe(gh, plano, avisar)
             resultado.release_url, resultado.pedido = plano.release["html_url"], True
+        if escolha.trocar_texto and plano.release_publicada:
+            avisar(_t("Trocando o texto da Release…"), 0, 0)
+            _trocar_texto(gh, plano, escolha.notas)
+            resultado.release_url, resultado.texto = plano.release["html_url"], True
     return resultado
 
 
@@ -1002,16 +1021,36 @@ def _pedir_exe(gh: GitHub, plano: Plano, avisar):
     antes = plano.release.get("body") or ""
     depois = trocar_como_usar(antes, plano.versao.nome)
     if depois != antes:
-        plano.release = gh.pedir("PATCH", f"/repos/{plano.repo}/releases/{plano.release['id']}", {"body": depois},
-                                 repetir=True)[0]
+        _trocar_texto(gh, plano, depois)
 
 
 def trocar_como_usar(notas: str, nome: str) -> str:
-    """As notas montadas quando não havia .exe mandam baixar o código; com o .exe, mandam baixar o programa."""
+    """As notas montadas quando não havia .exe mandam baixar o código, e as da 1.5 não citam o EternalTools: as duas
+    passam a indicar primeiro o EternalTools e depois o zip."""
+    notas = notas.replace("\r\n", "\n")
     for t in TEXTOS_DA_RELEASE.values():
         campos = {"nome": nome, "zip": f"{nome}-Windows-pasta.zip"}
-        notas = notas.replace("\r\n", "\n").replace(t["codigo"].format(**campos), t["exe"].format(**campos))
+        for antigo in ("codigo", "exe_1_5"):
+            notas = notas.replace(t[antigo].format(**campos), t["exe"].format(**campos))
     return notas
+
+
+def texto_novo(plano: Plano) -> str:
+    """O texto que a Release publicada deveria ter, se for diferente do que está lá: o RELEASE-<versão>.md da pasta ou o
+    "como usar" de hoje. "" se não há o que trocar."""
+    if not plano.release_publicada:
+        return ""
+    v, la = plano.versao, (plano.release.get("body") or "").replace("\r\n", "\n").strip()
+    if (v.raiz / f"RELEASE-{v.texto}.md").is_file():
+        novo = notas_da_release(v.raiz, v.nome, v.texto)
+    else:
+        novo = trocar_como_usar(la, v.nome) if plano.zip_ja_la else la
+    return novo if novo.strip() != la else ""
+
+
+def _trocar_texto(gh: GitHub, plano: Plano, texto: str):
+    plano.release = gh.pedir("PATCH", f"/repos/{plano.repo}/releases/{plano.release['id']}", {"body": texto},
+                             repetir=True)[0]
 
 
 def _criar_repositorio(gh: GitHub, plano: Plano, privado: bool):

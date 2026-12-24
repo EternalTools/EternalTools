@@ -291,6 +291,27 @@ class TestExe(Base):
         self.assertNotIn("Source code (zip)", corpo)
         self.assertEqual(corpo.count("EternalTeste-Windows-pasta.zip"), 2)
 
+    def test_trocar_o_texto_de_uma_release_publicada(self):
+        self.exe()
+        p = self.plano()
+        g.publicar(self.gh, p, self.tudo(p, release=True, notas=p.notas, anexar_exe=True))
+        self.assertEqual(g.texto_novo(self.plano()), "")                   # já está como deveria
+        r = self.repo().releases[0]
+        t = g.TEXTOS_DA_RELEASE["pt"]
+        campos = {"nome": "EternalTeste", "zip": "EternalTeste-Windows-pasta.zip"}
+        r["body"] = r["body"].replace(t["exe"].format(**campos), t["exe_1_5"].format(**campos)).replace("\n", "\r\n")
+        self.assertNotIn("Jeito mais fácil", r["body"])
+        p = self.plano()
+        novo = g.texto_novo(p)
+        self.assertIn("Jeito mais fácil", novo)
+        res = g.publicar(self.gh, p, g.Escolha(set(), notas=novo, trocar_texto=True))
+        self.assertTrue(res.texto)
+        self.assertEqual(self.repo().releases[0]["body"], novo)
+        self.assertEqual((len(self.repo().releases), self.repo().releases[0]["draft"]), (1, False))
+        self.assertEqual(g.texto_novo(self.plano()), "")
+        self.por("RELEASE-1.2.md", "Escrito à mão\n")                       # o arquivo da pasta manda
+        self.assertEqual(g.texto_novo(self.plano()), "Escrito à mão")
+
     def test_exe_depois_da_release(self):
         p = self.plano()
         g.publicar(self.gh, p, self.tudo(p, release=True))

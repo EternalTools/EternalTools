@@ -13,6 +13,10 @@
   <a href="https://github.com/EternalTools/EternalTools/releases/latest/download/EternalTools-Instalador.exe"><b>⬇ Download EternalTools for Windows</b></a>
 </p>
 
+<p align="center">
+  <img src="docs/en/demo.gif" alt="Installing and opening a tool in EternalTools" width="760">
+</p>
+
 ## Install
 
 1. Download **EternalTools-Instalador.exe** from the link above and open it.
