@@ -1,5 +1,15 @@
 # Novidades / Changelog
 
+## 1.6.1
+
+**Português**
+
+- Corrigido: num computador que já tinha o EternalTools rodando pelo código, a versão instalada abria com a pasta e as opções dele, ou só trazia a outra janela para a frente. Agora a versão instalada é independente e mostra só as ferramentas publicadas.
+
+**English**
+
+- Fixed: on a computer already running EternalTools from source, the installed version opened with that copy's folder and options, or just brought the other window forward. The installed version is now independent and only shows the released tools.
+
 ## 1.6
 
 **Português**

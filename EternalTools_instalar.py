@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 import EternalTools_loja as loja
-from EternalTools_core import NOME_APP, VERSAO, versao_tupla
+from EternalTools_core import NOME_APP, VERSAO, achar_pasta_ferramentas, versao_tupla
 from EternalTools_github import GitHub
 from EternalTools_idioma import _t
 from EternalTools_ui import Tarefa
@@ -155,6 +155,15 @@ class Instalador(QObject):
 def instalado_pelo_instalador() -> bool:
     """O EternalTools veio do EternalTools-Instalador.exe (só assim ele se atualiza sozinho)?"""
     return bool(getattr(sys, "frozen", False)) and (Path(sys.executable).resolve().parent / "unins000.exe").is_file()
+
+
+def programa_baixado() -> bool:
+    """
+    É a cópia que qualquer pessoa baixa (instalada, ou o .exe solto fora das pastas das ferramentas)? Ela tem as
+    próprias opções e a própria janela: no computador de quem faz as ferramentas, não pode herdar a pasta de trabalho.
+    """
+    return instalado_pelo_instalador() or (
+        bool(getattr(sys, "frozen", False)) and achar_pasta_ferramentas(Path(sys.executable).resolve().parent) is None)
 
 
 def rodar_instalador(arquivo: Path):

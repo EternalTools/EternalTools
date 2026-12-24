@@ -79,7 +79,7 @@ class TestPrimeiraVez(unittest.TestCase):
         t.loja.verificar()
         self.esperar(lambda: t.ferramentas)
         self.assertEqual([f.id for f in t.ferramentas], ["EternalDub", "EternalSite"])
-        self.assertIn("instalar", t.aviso["texto"])
+        self.assertEqual(t.aviso["texto"], gui._t("Escolha um canal para instalar"))
         self.assertFalse(t.publica)
         dub = t.ferramenta("EternalDub")
         self.assertFalse(dub.instalada)
@@ -121,6 +121,26 @@ class TestPrimeiraVez(unittest.TestCase):
         caixa = QMessageBox(QMessageBox.Icon.Question, "", "", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         self.assertEqual({b.text().replace("&", "") for b in caixa.buttons()}, {"Sim", "Não"})
         caixa.deleteLater()
+
+    def test_o_baixado_nao_herda_a_pasta_de_trabalho(self):
+        trabalho = self.raiz / "trabalho"
+        (trabalho / "EternalSecreta-0.1").mkdir(parents=True)
+        (trabalho / "EternalSecreta-0.1" / "Iniciar_EternalSecreta.bat").write_text("x")
+        solto, dentro = self.raiz / "Programs" / "EternalTools", trabalho / "EternalTools-1.0" / "dist" / "EternalTools"
+        for pasta, instalado, esperado in ((solto, True, True), (solto, False, True), (dentro, False, False)):
+            pasta.mkdir(parents=True, exist_ok=True)
+            (pasta / "unins000.exe").unlink(missing_ok=True)
+            if instalado:
+                (pasta / "unins000.exe").write_bytes(b"")
+            with mock.patch.object(instalar.sys, "frozen", True, create=True), \
+                    mock.patch.object(instalar.sys, "executable", str(pasta / "EternalTools.exe")), \
+                    mock.patch.object(gui, "ler_chave", lambda: "chave"):
+                self.assertEqual(instalar.programa_baixado(), esperado)
+                self.assertEqual(gui.opcoes_do_programa().applicationName(),
+                                 "EternalTools baixado" if esperado else "EternalTools")
+                t = self.abrir()
+                self.assertEqual(t.publica, not esperado)
+        self.assertFalse(instalar.programa_baixado())                # pelo código
 
     def test_sem_internet(self):
         self.falsa.fora_do_ar = True

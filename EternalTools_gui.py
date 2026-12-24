@@ -53,7 +53,7 @@ import EternalTools_arte as arte
 import EternalTools_core as core
 import EternalTools_loja as loja
 from EternalTools_github import ErroGitHub, contexto_seguro, ler_chave
-from EternalTools_instalar import Instalador, explicar_estado, instalado_pelo_instalador
+from EternalTools_instalar import Instalador, explicar_estado, instalado_pelo_instalador, programa_baixado
 from EternalTools_ui import ESTILO_DIALOGO, tamanho, ui_curto, ui_dica, ui_opcao, ui_rotulo
 
 VERSAO = core.VERSAO
@@ -350,6 +350,11 @@ class Atalho(QObject):
         salva = self.tecla_salva()
         lnk = core.caminho_do_atalho()
         if salva is None:
+            if programa_baixado() and lnk.is_file():
+                outro = QSettings(NOME_APP, NOME_APP)      # o EternalTools que roda pela pasta de trabalho
+                if outro.value("atalho_tecla", "", type=str) \
+                        and outro.value("atalho_alvo", "", type=str) != self._assinatura(self.alvo()):
+                    return                                 # o atalho e dele: nao toma
             self.aplicar(core.TECLA_PADRAO, ao_criar)
         elif salva and lnk.is_file():
             if self.config.value("atalho_alvo", "", type=str) != self._assinatura(self.alvo()):
@@ -461,7 +466,7 @@ class Tela(QWidget):
 
     def ver_se_publica(self):
         escolha = self.config.value("mostrar_publicar", None)
-        self.publica = bool(ler_chave()) if escolha is None else self.config.value("mostrar_publicar", False, type=bool)
+        self.publica = not programa_baixado() and bool(ler_chave()) if escolha is None else self.config.value("mostrar_publicar", False, type=bool)
 
     def _hora_de_verificar(self):
         if self.loja.idade is not None:
@@ -2197,7 +2202,11 @@ def tirar_prints(destino: Path):
     tela.grab().save(str(destino / "5_menu_outro_tamanho.png"))
 
 
-NOME_SERVIDOR = f"{NOME_APP}-" + (os.environ.get("USERNAME") or os.environ.get("USER") or "usuario")
+NOME_SERVIDOR = f"{NOME_APP}-" + ("baixado-" if programa_baixado() else "") + (os.environ.get("USERNAME") or os.environ.get("USER") or "usuario")
+
+
+def opcoes_do_programa() -> QSettings:
+    return QSettings(NOME_APP, NOME_APP + (" baixado" if programa_baixado() else ""))
 
 
 def avisar_instancia_aberta() -> bool:
@@ -2316,7 +2325,7 @@ def main():
     sys.excepthook = gancho
     if avisar_instancia_aberta():
         return        # ja estava aberto: ele vem para a frente e esta copia fecha
-    config = QSettings(NOME_APP, NOME_APP)
+    config = opcoes_do_programa()
     tela = Tela(config)
     servidor = escutar_outras_instancias(tela)
     geometria = config.value("geometria")
