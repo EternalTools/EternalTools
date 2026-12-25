@@ -1,5 +1,15 @@
 # Novidades / Changelog
 
+## 1.6.5
+
+**Português**
+
+- Corrigido: uma ferramenta que acabou de sair podia levar até 4 horas para aparecer, mesmo depois de atualizar o EternalTools. Agora ele confere a loja ao abrir e sempre que muda de versão.
+
+**English**
+
+- Fixed: a tool that had just been released could take up to 4 hours to show up, even after updating EternalTools. It now checks the store when it opens and whenever its own version changes.
+
 ## 1.6.4
 
 **Português**

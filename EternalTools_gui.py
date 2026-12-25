@@ -429,7 +429,7 @@ class Tela(QWidget):
             QTimer.singleShot(1800, lambda: self.atalho.conferir_na_abertura(self._atalho_criado))
             loja.usar_ffmpeg_instalado()
             loja.arrumar(self.pasta_para_instalar(), self.ferramentas)
-            QTimer.singleShot(200, self.loja.verificar)
+            QTimer.singleShot(200, lambda: self.loja.verificar(validade=loja.VALIDADE_AO_ABRIR_S))
             self.relogio_loja = QTimer(self)          # aberto o dia todo, ou sem internet na primeira vez
             self.relogio_loja.timeout.connect(self._hora_de_verificar)
             self.relogio_loja.start(60_000)

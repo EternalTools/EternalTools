@@ -26,7 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from EternalTools_idioma import _t, atual
 
-VERSAO = "1.6.4"
+VERSAO = "1.6.5"
 NOME_APP = "EternalTools"
 
 # "EternalDub-1.6.7", "EternalCut-1.1", "EternalRemux-1.1.3" e os programas da familia que nao comecam com

@@ -72,6 +72,18 @@ class TestPrimeiraVez(unittest.TestCase):
             time.sleep(0.005)
             self.assertLess(time.time(), fim, "demorou")
 
+    def test_ferramenta_nova_aparece_ao_trocar_de_launcher(self):
+        with mock.patch.object(loja, "VERSAO", "1.6.3"):
+            loja.atualizar_catalogo(GitHub("", api=self.falsa.url))
+        self.falsa.publicar("OldWebSounding", "1.1")
+        t = self.abrir()
+        self.assertEqual({f.id for f in t.ferramentas}, {"EternalDub", "EternalSite"})       # a lista velha já aparece
+        t.loja.verificar(validade=loja.VALIDADE_AO_ABRIR_S)                                  # o que ele faz ao abrir
+        self.esperar(lambda: t.ferramenta("OldWebSounding"))
+        self.falsa.pedidos.clear()
+        t.loja.verificar(validade=loja.VALIDADE_AO_ABRIR_S)                                  # acabou de ver: não repete
+        self.assertFalse(t.loja.verificando)
+
     def test_do_zero_ate_instalada_e_atualizada(self):
         t = self.abrir()
         self.assertEqual(t.ferramentas, [])

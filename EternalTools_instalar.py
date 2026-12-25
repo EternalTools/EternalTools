@@ -49,9 +49,9 @@ class Instalador(QObject):
         self.ofertas = {o.id: o for o in ofertas if o.id != NOME_APP}
 
     # ------------------------------------------------------------------ catálogo
-    def verificar(self, forcar: bool = False):
+    def verificar(self, forcar: bool = False, validade: float = loja.VALIDADE_CATALOGO_S):
         """Pergunta ao GitHub o que há de novo, se a última resposta já tiver algumas horas."""
-        if self.verificando or (not forcar and self.idade is not None and self.idade < loja.VALIDADE_CATALOGO_S):
+        if self.verificando or (not forcar and self.idade is not None and self.idade < validade):
             return
         self.verificando, self.erro = True, ""
 

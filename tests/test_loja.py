@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # -*- coding: utf-8 -*-
 """Testes do EternalTools_loja: catálogo, download, instalação, atualização e FFmpeg. Sem internet e sem PySide6."""
+import json
 import hashlib
 import io
 import os
@@ -54,6 +55,21 @@ class TestCatalogo(Base):
         idade, guardadas = loja.ler_catalogo()
         self.assertLess(idade, 5)
         self.assertEqual({x.id: x for x in guardadas}, o)
+
+    def test_lista_de_outra_versao_do_launcher_esta_vencida(self):
+        """O 1.6.3 guardou a lista sem o OldWebSounding; o launcher novo não pode esperar 4 horas para perguntar."""
+        self.falsa.publicar("EternalDub", "1.8.2")
+        with mock.patch.object(loja, "VERSAO", "1.6.3"):
+            self.ofertas()
+        idade, guardadas = loja.ler_catalogo()
+        self.assertEqual((idade, [o.id for o in guardadas]), (float("inf"), ["EternalDub"]))
+        arquivo = loja._arquivo_catalogo()
+        d = json.loads(arquivo.read_text(encoding="utf-8"))
+        del d["launcher"]                                                # como a 1.6.4 e as mais velhas gravam
+        arquivo.write_text(json.dumps(d), encoding="utf-8")
+        self.assertEqual(loja.ler_catalogo()[0], float("inf"))
+        self.ofertas()
+        self.assertLess(loja.ler_catalogo()[0], 5)
 
     def test_sem_cota_na_api(self):
         self.falsa.publicar("EternalNova", "0.1")

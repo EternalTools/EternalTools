@@ -30,13 +30,14 @@ import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from EternalTools_core import (CATALOGO, NOME_APP, NOMES_ANTIGOS, OUTROS_NOMES, PADRAO_VERSAO, Versao, nome_atual,
+from EternalTools_core import (CATALOGO, NOME_APP, NOMES_ANTIGOS, OUTROS_NOMES, PADRAO_VERSAO, VERSAO, Versao, nome_atual,
                                pasta_de_dados, versao_tupla)
 from EternalTools_github import DONO_PADRAO, Cancelado, ErroGitHub, GitHub, contexto_seguro
 from EternalTools_idioma import _t
 
 MARCA = ".eternaltools.json"              # dentro de cada pasta instalada por aqui
-VALIDADE_CATALOGO_S = 4 * 3600
+VALIDADE_CATALOGO_S = 4 * 3600            # com o programa aberto
+VALIDADE_AO_ABRIR_S = 10 * 60             # ao abrir: quem acabou de saber de uma versão nova quer vê-la já
 ENDERECO_DOWNLOAD = "https://github.com/"
 # sem os nomes antigos: quem mudou de nome aparece so com o novo
 NOME_FERRAMENTA = re.compile("(?!(?:" + "|".join(NOMES_ANTIGOS) + r")\Z)(?:Eternal[A-Za-z0-9]+|" + "|".join(OUTROS_NOMES) + r")\Z")
@@ -162,7 +163,7 @@ def atualizar_catalogo(gh: GitHub, dono: str = DONO_PADRAO) -> list:
     destino = _arquivo_catalogo()
     destino.parent.mkdir(parents=True, exist_ok=True)
     provisorio = destino.with_suffix(".tmp")
-    provisorio.write_text(json.dumps({"quando": time.time(), "ofertas": [asdict(o) for o in ofertas]}, indent=1),
+    provisorio.write_text(json.dumps({"quando": time.time(), "launcher": VERSAO, "ofertas": [asdict(o) for o in ofertas]}, indent=1),
                           encoding="utf-8")
     os.replace(provisorio, destino)
     return ofertas
@@ -182,10 +183,14 @@ def _catalogo_da_api(gh: GitHub, dono: str) -> list:
 
 
 def ler_catalogo() -> tuple:
-    """(idade em segundos, ofertas) do que está guardado; (None, []) se não houver."""
+    """
+    (idade em segundos, ofertas) do que está guardado; (None, []) se não houver. O que outra versão do EternalTools
+    guardou serve para mostrar, mas conta como vencido: ela podia não conhecer uma ferramenta que esta conhece.
+    """
     try:
         d = json.loads(_arquivo_catalogo().read_text(encoding="utf-8"))
-        return max(0.0, time.time() - float(d["quando"])), [Oferta(**o) for o in d["ofertas"] if NOME_FERRAMENTA.match(o["id"])]
+        idade = max(0.0, time.time() - float(d["quando"])) if d.get("launcher") == VERSAO else float("inf")
+        return idade, [Oferta(**o) for o in d["ofertas"] if NOME_FERRAMENTA.match(o["id"])]
     except (OSError, ValueError, KeyError, TypeError):
         return None, []
 
