@@ -565,7 +565,8 @@ class Tela(QWidget):
         except (ValueError, TypeError):
             slots = []
         total = max(12, int(math.ceil(len(ids) / COLUNAS)) * COLUNAS)
-        slots = [s if s in ids else None for s in slots][:total]
+        slots = [core.nome_atual(s) if s else s for s in slots]      # quem mudou de nome fica no mesmo lugar
+        slots = [s if s in ids and s not in slots[:i] else None for i, s in enumerate(slots)][:total]
         slots += [None] * (total - len(slots))
         for fid in ids:                       # ferramentas novas entram no primeiro lugar vago
             if fid not in slots:
@@ -1249,10 +1250,16 @@ class Tela(QWidget):
         g.setColorAt(1, QColor(0, 0, 0, 205))
         p.fillRect(faixa, g)
         p.restore()
-        tam = 18 * esc
+        texto_r = QRectF(r.left() + 14 * esc, r.bottom() - 34 * esc, r.width() - 28 * esc, 28 * esc)
+        tam, cabe = 18 * esc, texto_r.width() - 58 * esc
+        estado = self.loja.estado(f.id)
+        if estado or not f.instalada:                                 # o nome nao passa por baixo do botao
+            cabe = self._rect_selo(r, explicar_estado(estado) if estado else "⬇ " + _t("Instalar"), esc).left() - texto_r.left() - 6 * esc
+        largura = QFontMetricsF(arte.fonte(tam, QFont.Weight.Bold)).horizontalAdvance(f.titulo)
+        if largura > cabe:
+            tam = max(11 * esc, tam * cabe / largura)
         p.setFont(arte.fonte(tam, QFont.Weight.Bold))
         p.setPen(QColor(245, 245, 248))
-        texto_r = QRectF(r.left() + 14 * esc, r.bottom() - 34 * esc, r.width() - 28 * esc, 28 * esc)
         p.drawText(texto_r, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, f.titulo)
         if self.loja.estado(f.id) or not f.instalada:
             self._selo_instalar(p, r, f, esc)

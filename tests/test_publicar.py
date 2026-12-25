@@ -99,6 +99,28 @@ class TestJanela(unittest.TestCase):
         self.assertTrue(j.plano.release_publicada)
         self.assertFalse(j.bt_publicar.isEnabled())                 # em dia: não sobra nada para publicar
 
+    def test_mudar_o_nome_do_repositorio(self):
+        raiz = self.pasta / "OldWebSounding-1.1"
+        raiz.mkdir()
+        (raiz / "OldWebSounding_gui.py").write_text("x = 1\n", encoding="utf-8")
+        (raiz / "CHANGELOG.md").write_text("## 1.1\n\n- nome novo\n", encoding="utf-8")
+        r = self.falso.novo("EternalTools/EternalFlash")
+        r.semear({"EternalFlash_gui.py": b"x", "outro.txt": b"y"})
+        r.releases.append({"id": 1, "tag_name": "v1.0", "draft": False, "assets": [], "html_url": ""})
+        j = self.abrir("OldWebSounding")
+        self.parada(j)
+        self.assertEqual(j.ed_repo.text(), "EternalTools/OldWebSounding")
+        self.assertIn("EternalFlash → OldWebSounding", j.lb_resumo.text())
+        self.assertEqual(j._marcados("apagar"), {"EternalFlash_gui.py"})     # só o que ficou do nome antigo
+        self.assertIn("OldWebSounding\n1.0 → 1.1", j.lista.currentItem().text())
+        with mock.patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes) as q:
+            j.publicar()
+            self.assertIn("EternalFlash → OldWebSounding", q.call_args.args[2])
+        self.parada(j)
+        self.assertEqual(set(self.falso.repos["eternaltools/oldwebsounding"].arquivos()),
+                         {"OldWebSounding_gui.py", "CHANGELOG.md", "outro.txt"})
+        self.assertFalse(j.bt_publicar.isEnabled())
+
     def test_texto_de_uma_release_que_ja_saiu(self):
         j = self.abrir("EternalUm")
         self.parada(j)

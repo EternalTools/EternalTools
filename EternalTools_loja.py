@@ -30,14 +30,16 @@ import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-from EternalTools_core import CATALOGO, NOME_APP, PADRAO_VERSAO, Versao, pasta_de_dados, versao_tupla
+from EternalTools_core import (CATALOGO, NOME_APP, NOMES_ANTIGOS, OUTROS_NOMES, PADRAO_VERSAO, Versao, nome_atual,
+                               pasta_de_dados, versao_tupla)
 from EternalTools_github import DONO_PADRAO, Cancelado, ErroGitHub, GitHub, contexto_seguro
 from EternalTools_idioma import _t
 
 MARCA = ".eternaltools.json"              # dentro de cada pasta instalada por aqui
 VALIDADE_CATALOGO_S = 4 * 3600
 ENDERECO_DOWNLOAD = "https://github.com/"
-NOME_FERRAMENTA = re.compile(r"(?:Eternal[A-Za-z0-9]+|Ambario)\Z")
+# sem os nomes antigos: quem mudou de nome aparece so com o novo
+NOME_FERRAMENTA = re.compile("(?!(?:" + "|".join(NOMES_ANTIGOS) + r")\Z)(?:Eternal[A-Za-z0-9]+|" + "|".join(OUTROS_NOMES) + r")\Z")
 
 # O FFmpeg do gyan.dev (o mesmo do "winget install Gyan.FFmpeg"), numa versão em que as ferramentas foram usadas
 FFMPEG_VERSAO = "9.0.2"
@@ -183,7 +185,7 @@ def ler_catalogo() -> tuple:
     """(idade em segundos, ofertas) do que está guardado; (None, []) se não houver."""
     try:
         d = json.loads(_arquivo_catalogo().read_text(encoding="utf-8"))
-        return max(0.0, time.time() - float(d["quando"])), [Oferta(**o) for o in d["ofertas"]]
+        return max(0.0, time.time() - float(d["quando"])), [Oferta(**o) for o in d["ofertas"] if NOME_FERRAMENTA.match(o["id"])]
     except (OSError, ValueError, KeyError, TypeError):
         return None, []
 
@@ -364,7 +366,7 @@ def tirar_antigas(pasta: Path, fid: str, atual: tuple):
     """Apaga as versões mais velhas instaladas por aqui (as que estão abertas ficam para a próxima vez)."""
     for sub in _pastas(pasta):
         m = PADRAO_VERSAO.match(sub.name)
-        if m and m.group(1) == fid and versao_tupla(m.group(2)) < atual and instalada_por_aqui(sub):
+        if m and nome_atual(m.group(1)) == fid and versao_tupla(m.group(2)) < atual and instalada_por_aqui(sub):
             _tirar_do_lugar(sub)
 
 

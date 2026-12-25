@@ -623,4 +623,12 @@ EN = {
         "• Asks GitHub to build the program ({zip})",
     "o .exe aparece na Release em alguns minutos":
         "the .exe shows up in the release in a few minutes",
+    "Mudando o nome do repositório…":
+        "Renaming the repository…",
+    "do nome antigo":
+        "from the old name",
+    "Muda de nome: {antigo} → {novo}":
+        "Renames: {antigo} → {novo}",
+    "• Muda o nome do repositório: {antigo} → {novo} (os endereços antigos continuam abrindo)":
+        "• Renames the repository: {antigo} → {novo} (the old addresses keep working)",
 }

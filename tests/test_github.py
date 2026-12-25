@@ -170,6 +170,34 @@ class TestPublicar(Base):
         self.assertEqual(r.commits[res.commit]["parents"], [antes])       # o histórico continua
         self.assertEqual(len(r.releases), 1)
 
+    def test_ferramenta_que_mudou_de_nome(self):
+        """O OldWebSounding (antes EternalFlash) vai para o mesmo repositório, que troca de nome sem perder nada."""
+        raiz = self.pasta / "OldWebSounding-1.1"
+        for nome, texto in (("OldWebSounding_gui.py", "novo"), ("README.md", "# O\n\n> New name.\n"), ("LICENSE", "MIT"),
+                            ("CHANGELOG.md", "## 1.1\n\n- nome novo\n\n## 1.0\n\n- primeira\n")):
+            self.por(nome, texto, raiz)
+        r = self.falso.novo("EternalTools/EternalFlash")
+        r.semear({"EternalFlash_gui.py": b"velho", "LICENSE": b"MIT", "outro.txt": b"x"})
+        antigo = r.refs["heads/main"]
+        r.releases.append({"id": 1, "tag_name": "v1.0", "draft": False, "assets": [], "body": ""})
+        v = next(f for f in core.procurar_ferramentas(self.pasta) if f.id == "OldWebSounding").atual
+        novo = "EternalTools/OldWebSounding"
+        self.assertEqual(g.situacao(self.gh, novo), {"existe": True, "ultima": "1.0", "repo": "EternalTools/EternalFlash"})
+        p = g.montar_plano(self.gh, v, novo)
+        self.assertEqual((p.repo, p.destino, p.ultima, p.iguais), ("EternalTools/EternalFlash", novo, "1.0", 1))
+        self.assertEqual([c for c, _ in p.so_la if p.e_do_nome_antigo(c)], ["EternalFlash_gui.py"])
+        self.assertIn(novo, p.notas)
+        self.assertNotIn(("PATCH", "/repos/EternalTools/EternalFlash"), self.falso.pedidos)      # comparar não grava nada
+        res = g.publicar(self.gh, p, self.tudo(p, apagar={"EternalFlash_gui.py"}, release=True, notas=p.notas))
+        self.assertEqual(res.repo, novo)
+        self.assertNotIn("eternaltools/eternalflash", self.falso.repos)
+        self.assertEqual((r.nome, r.descricao), (novo, "New name."))
+        self.assertEqual(set(r.arquivos()), {"OldWebSounding_gui.py", "README.md", "LICENSE", "CHANGELOG.md", "outro.txt"})
+        self.assertEqual(r.commits[r.refs["heads/main"]]["parents"], [antigo])
+        self.assertEqual([x["tag_name"] for x in r.releases], ["v1.0", "v1.1"])
+        depois = g.montar_plano(self.gh, v, novo)
+        self.assertEqual((depois.nome_novo, depois.novos, depois.mudados), ("", [], []))
+
     def test_receita_do_github_actions_vai_junto(self):
         self.por(".github/workflows/w.yml", "on:\n  push:\n    tags: ['v*']\n# PyInstaller\n")
         p = self.plano()

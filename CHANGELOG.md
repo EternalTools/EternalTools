@@ -1,5 +1,19 @@
 # Novidades / Changelog
 
+## 1.6.4
+
+**Português**
+
+- O **EternalFlash** agora se chama **OldWebSounding**. Quem já tinha recebe a versão nova como atualização, no mesmo canal.
+- Publicar no GitHub: quando uma ferramenta muda de nome, o repositório dela é renomeado (as estrelas, as versões e o histórico ficam, e os endereços antigos continuam abrindo) e os arquivos do nome antigo já vêm marcados para sair.
+- Nos canais, um nome comprido não passa mais por baixo do botão **Instalar**.
+
+**English**
+
+- **EternalFlash** is now called **OldWebSounding**. If you already had it, the new version arrives as an update, in the same channel.
+- Publishing to GitHub: when a tool changes its name, its repository is renamed (stars, versions and history stay, and the old addresses keep working) and the files with the old name come checked for removal.
+- In the channels, a long name no longer runs under the **Install** button.
+
 ## 1.6.3
 
 **Português**

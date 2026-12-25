@@ -38,7 +38,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from EternalTools_core import CATALOGO, OUTROS_NOMES, Versao, versao_tupla
+from EternalTools_core import CATALOGO, NOMES_ANTIGOS, OUTROS_NOMES, Versao, versao_tupla
 from EternalTools_idioma import _t
 
 DONO_PADRAO = "EternalTools"
@@ -774,6 +774,7 @@ class Plano:
     existe: bool = False
     vazio: bool = False                     # existe, mas sem nenhum commit
     privado: bool = False
+    nome_novo: str = ""                     # "EternalTools/OldWebSounding": o repositório (repo) ainda tem o nome antigo
     ramo: str = "main"
     commit: str = ""                        # o commit em que a comparação foi feita
     arvore: str = ""
@@ -796,6 +797,15 @@ class Plano:
     @property
     def tag(self) -> str:
         return "v" + self.versao.texto
+
+    @property
+    def destino(self) -> str:
+        """O endereço em que o repositório fica depois de publicar."""
+        return self.nome_novo or self.repo
+
+    def e_do_nome_antigo(self, caminho: str) -> bool:
+        """Um arquivo que ficou para trás na mudança de nome (EternalFlash_gui.py)."""
+        return bool(self.nome_novo) and self.repo.split("/")[1].lower() in caminho.lower()
 
     @property
     def release_publicada(self) -> bool:
@@ -834,12 +844,23 @@ def _maior_versao(releases: list) -> str:
     return max((v for v in versoes if v), key=versao_tupla, default="")
 
 
+def _com_nome_antigo(gh: GitHub, repo: str) -> dict | None:
+    """O repositório que ainda está com o nome antigo da ferramenta, se ela mudou de nome e o novo não existe."""
+    dono, nome = repo.split("/", 1)
+    for antigo, novo in NOMES_ANTIGOS.items():
+        if novo == nome:
+            info = gh.talvez(f"/repos/{dono}/{antigo}")
+            if info:
+                return info
+    return None
+
+
 def situacao(gh: GitHub, repo: str) -> dict:
-    """Um resumo rápido para a lista: {"existe", "ultima"}."""
-    info = gh.talvez(f"/repos/{repo}")
+    """Um resumo rápido para a lista: {"existe", "ultima", "repo"}."""
+    info = gh.talvez(f"/repos/{repo}") or _com_nome_antigo(gh, repo)
     if not info:
-        return {"existe": False, "ultima": ""}
-    return {"existe": True, "ultima": _maior_versao(_releases(gh, info["full_name"]))}
+        return {"existe": False, "ultima": "", "repo": repo}
+    return {"existe": True, "repo": info["full_name"], "ultima": _maior_versao(_releases(gh, info["full_name"]))}
 
 
 def _mesmo_conteudo(a: ArquivoLocal, sha: str) -> bool:
@@ -861,6 +882,10 @@ def montar_plano(gh: GitHub, v: Versao, repo: str, avisar=None) -> Plano:
 
     avisar(_t("Comparando com o GitHub…"))
     info = gh.talvez(f"/repos/{repo}")
+    if not info:
+        info = _com_nome_antigo(gh, repo)
+        if info and v.nome == repo.split("/")[1]:
+            plano.nome_novo = repo
     la = {}
     if info:
         plano.existe, plano.repo = True, info["full_name"]
@@ -898,7 +923,7 @@ def montar_plano(gh: GitHub, v: Versao, repo: str, avisar=None) -> Plano:
                    if c not in daqui and not c.startswith(".github/")]
     if v.texto:
         com_exe = plano.github_gera_exe or plano.situacao_exe == "ok"
-        plano.notas = notas_da_release(v.raiz, v.nome, v.texto, plano.ultima, com_exe, plano.repo)
+        plano.notas = notas_da_release(v.raiz, v.nome, v.texto, plano.ultima, com_exe, plano.destino)
     return plano
 
 
@@ -992,7 +1017,11 @@ def publicar(gh: GitHub, plano: Plano, escolha: Escolha, avisar=None) -> Resulta
             avisar(_t("Criando o repositório…"), 0, 0)
             _criar_repositorio(gh, plano, escolha.privado)
             resultado.repo = plano.repo
-        elif plano.vazio and arquivos:
+        elif plano.nome_novo:
+            avisar(_t("Mudando o nome do repositório…"), 0, 0)
+            _renomear(gh, plano)
+            resultado.repo = plano.repo
+        if plano.vazio and arquivos:
             _primeiro_commit(gh, plano)
         cabeca = _cabeca(gh, plano) if not plano.vazio else ""
         if arquivos or escolha.apagar:
@@ -1067,6 +1096,12 @@ def _criar_repositorio(gh: GitHub, plano: Plano, privado: bool):
             return
         gh._esperar(1)
     raise ErroGitHub(_t("O repositório foi criado, mas ainda não respondeu. Clique em Publicar de novo."))
+
+
+def _renomear(gh: GitHub, plano: Plano):
+    """Troca o nome do repositório. Estrelas, versões e histórico ficam, e o GitHub desvia os endereços antigos."""
+    info = gh.pedir("PATCH", f"/repos/{plano.repo}", {"name": plano.nome_novo.split("/")[1], "description": plano.descricao})[0]
+    plano.repo, plano.nome_novo = info["full_name"], ""
 
 
 def _primeiro_commit(gh: GitHub, plano: Plano):

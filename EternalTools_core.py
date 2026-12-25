@@ -26,12 +26,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from EternalTools_idioma import _t, atual
 
-VERSAO = "1.6.3"
+VERSAO = "1.6.4"
 NOME_APP = "EternalTools"
 
 # "EternalDub-1.6.7", "EternalCut-1.1", "EternalRemux-1.1.3" e os programas da familia que nao comecam com
 # "Eternal" ("Ambario-1.0", o acervo de videoclipes)
-OUTROS_NOMES = ("Ambario",)
+OUTROS_NOMES = ("Ambario", "OldWebSounding")
+# ferramentas que mudaram de nome: a pasta (e o repositorio) com o nome antigo e uma versao mais velha da mesma ferramenta
+NOMES_ANTIGOS = {"EternalFlash": "OldWebSounding"}
 PADRAO_VERSAO = re.compile(r"^(Eternal[A-Za-z0-9]+|" + "|".join(OUTROS_NOMES) + r")-(\d+(?:\.\d+)*)$")
 # "EternalFanEdit-Clipes": um complemento sem numero de versao
 PADRAO_EXTRA = re.compile(r"^(Eternal[A-Za-z0-9]+)-([A-Za-z][A-Za-z0-9 _]*)$")
@@ -133,7 +135,7 @@ CATALOGO = {
         "subtitulo": _t("Rádios do GTA V"),
         "descricao": (_t("Troca as músicas das rádios do GTA V de Xbox 360 (RGH/JTAG) pelas suas.")),
     },
-    "EternalFlash": {
+    "OldWebSounding": {
         "subtitulo": _t("MP3 da era Flash"),
         "descricao": (_t("Transforma qualquer FLAC no MP3 dos jogos em Flash: 16 kbps, 11 kHz, mono.")),
     },
@@ -145,6 +147,11 @@ COR_GENERICA = (140, 150, 170)
 # ----------------------------------------------------------------------------------------------
 # Versoes
 # ----------------------------------------------------------------------------------------------
+
+def nome_atual(nome: str) -> str:
+    """O nome de hoje: "EternalFlash" -> "OldWebSounding"; os outros ficam como sao."""
+    return NOMES_ANTIGOS.get(nome, nome)
+
 
 def versao_tupla(texto: str) -> tuple:
     """'1.6.7' -> (1, 6, 7). Partes que nao sao numero sao ignoradas."""
@@ -350,7 +357,8 @@ def procurar_ferramentas(pasta: Path, com_launcher: bool = False) -> list:
                 continue
             v = _versao_da_pasta(sub, nome, texto)
             if v:
-                achadas.setdefault(nome, Ferramenta(nome)).versoes.append(v)
+                fid = nome_atual(nome)
+                achadas.setdefault(fid, Ferramenta(fid)).versoes.append(v)
             continue
         m = PADRAO_EXTRA.match(sub.name)
         if m and m.group(1) != NOME_APP:

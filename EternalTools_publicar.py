@@ -607,14 +607,14 @@ class DialogoPublicar(QDialog):
                 i.setForeground(2, QColor("#ff8a80" if bloqueado else "#d9b44a"))
             if chave:
                 i.setFlags(i.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-                i.setCheckState(0, MARCADO if marcados and not bloqueado else DESMARCADO)
+                i.setCheckState(0, MARCADO if (marcados(caminho) if callable(marcados) else marcados) and not bloqueado else DESMARCADO)
                 if bloqueado:
                     i.setFlags(i.flags() & ~Qt.ItemFlag.ItemIsEnabled)
         g.setExpanded(len(itens) <= 60 or any(i[2] for i in itens))
 
     def _mostrar_plano(self, plano: github.Plano):
         self.plano = plano
-        self.ed_repo.setText(plano.repo)
+        self.ed_repo.setText(plano.destino)
         self.arvore.blockSignals(True)
         self.arvore.clear()
 
@@ -628,7 +628,8 @@ class DialogoPublicar(QDialog):
         self._grupo(_t("Mudados"), _t("Diferentes do GitHub: a versão da pasta entra no lugar."),
                     [linha(a) for a in sorted(plano.mudados, key=com_aviso_antes)], True, "enviar")
         self._grupo(_t("Só no GitHub"), _t("Não existem na pasta. Ficam como estão; marque os que quiser apagar de lá."),
-                    [(c, n, "", False) for c, n in plano.so_la], False, "apagar")
+                    [(c, n, _t("do nome antigo") if plano.e_do_nome_antigo(c) else "", False) for c, n in plano.so_la],
+                    plano.e_do_nome_antigo, "apagar")
         self._grupo(_t("Ficam de fora"), _t("Não são enviados."), [(c, None, m, False) for c, m in plano.fora], False, "")
         self.arvore.blockSignals(False)
 
@@ -637,6 +638,8 @@ class DialogoPublicar(QDialog):
             partes.append(_t("★ Repositório novo"))
         elif plano.privado:
             partes.append(_t("Privado"))
+        if plano.nome_novo:
+            partes.append(_t("Muda de nome: {antigo} → {novo}", antigo=plano.repo.split("/")[1], novo=plano.nome_novo.split("/")[1]))
         if plano.existe and plano.iguais:
             partes.append(_t("{n} iguais", n=plano.iguais))
         if plano.ultima:
@@ -686,7 +689,7 @@ class DialogoPublicar(QDialog):
 
     def abrir_social_preview(self):
         """O passo a passo, começando pela ferramenta escolhida e passando pelas outras já publicadas."""
-        itens = [(self.repo_de(f), f.titulo, github.social_preview(f.atual)) for f in self.ferramentas
+        itens = [(self.situacoes[f.id].get("repo") or self.repo_de(f), f.titulo, github.social_preview(f.atual)) for f in self.ferramentas
                  if (self.situacoes.get(f.id) or {}).get("existe") and github.social_preview(f.atual)]
         if self.plano.repo not in [it[0] for it in itens]:
             itens.insert(0, (self.plano.repo, self.plano.versao.nome, github.social_preview(self.plano.versao)))
@@ -752,9 +755,12 @@ class DialogoPublicar(QDialog):
     def _pergunta(self, e: github.Escolha) -> str:
         p = self.plano
         privado = e.privado if not p.existe else p.privado
-        linhas = [f"{p.versao.nome} {p.versao.texto}  →  github.com/{p.repo}", ""]
+        linhas = [f"{p.versao.nome} {p.versao.texto}  →  github.com/{p.destino}", ""]
         if not p.existe:
             linhas.append(_t("• Cria o repositório"))
+        if p.nome_novo:
+            linhas.append(_t("• Muda o nome do repositório: {antigo} → {novo} (os endereços antigos continuam abrindo)",
+                             antigo=p.repo.split("/")[1], novo=p.nome_novo.split("/")[1]))
         if e.enviar:
             novos = len(e.enviar & {a.caminho for a in p.novos})
             linhas.append(_t("• Envia {n} arquivo(s): {novos} novo(s), {mudados} mudado(s)", n=len(e.enviar), novos=novos,

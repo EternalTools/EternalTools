@@ -156,6 +156,21 @@ class TestInstalar(Base):
         loja.desinstalar(f.versoes)
         self.assertEqual([p.name for p in self.pasta.iterdir()], ["EternalDub-0.9"])
 
+    def test_ferramenta_que_mudou_de_nome(self):
+        """Quem tem o EternalFlash instalado recebe o OldWebSounding como atualização, no mesmo canal."""
+        self.falsa.publicar("EternalFlash", "1.0")
+        o = loja._oferta_da_release({"name": "EternalFlash"}, [self.falsa.release("EternalFlash", *self.falsa.repos["EternalFlash"][0])])
+        loja.instalar(o, self.pasta)
+        self.assertEqual(self.ofertas(), {})                            # o nome antigo não vira um canal à parte
+        self.falsa.repos.clear()
+        self.falsa.publicar("OldWebSounding", "1.1")
+        f = self.ferramenta("OldWebSounding")
+        self.assertEqual((f.atual.nome, f.atual.exe.name), ("EternalFlash", "EternalFlash.exe"))       # continua abrindo
+        f.oferta = self.ofertas()["OldWebSounding"]
+        self.assertEqual(f.atualizacao.versao, "1.1")
+        loja.instalar(f.oferta, self.pasta)
+        self.assertEqual([p.name for p in self.pasta.iterdir()], ["OldWebSounding-1.1"])
+
     def test_versao_aberta_fica_para_depois(self):
         self.falsa.publicar("EternalDub", "1.0")
         loja.instalar(self.ofertas()["EternalDub"], self.pasta)

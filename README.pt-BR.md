@@ -37,7 +37,7 @@ EternalTools instala junto. Funciona no Windows 10 e 11 (64 bits).
 | **EternalRemux** | Blu-ray (ISO, pasta ou disco) para MKV sem perda |
 | **EternalTube** | baixa vídeos do YouTube na maior qualidade, com a página guardada junto |
 | **EternalQuality** | compara cópias do mesmo vídeo e aponta a de melhor imagem |
-| **EternalFlash** | músicas FLAC para o MP3 clássico da era do Flash Player |
+| **OldWebSounding** | músicas FLAC para o MP3 clássico da era dos jogos em Flash (antes, EternalFlash) |
 | **EternalAtalhos** | combinações de teclas que abrem os seus programas |
 | **Acervo** | o tracker de digitalizações, fitas VHS, remuxes e vídeos recuperados |
 
@@ -122,6 +122,8 @@ Primeiro, marque **Publicar** nas Opções. O botão da nuvem (ou "⋯" ▸ **Pu
 | `✓ 1.8.2` | a versão já está publicada |
 
 - **Só no GitHub:** arquivos que não existem mais na pasta. Ficam lá, a não ser que você marque.
+- **Mudança de nome:** se a ferramenta trocou de nome, o repositório é renomeado (estrelas, versões e histórico ficam, e os
+  endereços antigos continuam abrindo), e os arquivos do nome antigo já vêm marcados para sair.
 - **Release:** sai como `v<versão>`, com um resumo das novidades desde a última publicada, o texto completo do
   CHANGELOG numa seção que abre e fecha, e como usar. Na primeira publicação, vem a descrição do README. Se a pasta
   tiver um `RELEASE-<versão>.md`, o texto dele é usado no lugar. Para trocar o texto de uma versão

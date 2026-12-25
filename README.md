@@ -37,7 +37,7 @@ Works on Windows 10 and 11 (64-bit). The interface is in English and Portuguese 
 | **EternalRemux** | Blu-ray (ISO, folder or disc) to MKV, losslessly |
 | **EternalTube** | downloads YouTube videos in the highest quality, with the page saved alongside |
 | **EternalQuality** | compares copies of the same video and points out the best-looking one |
-| **EternalFlash** | FLAC music to the classic MP3 of the Flash Player era |
+| **OldWebSounding** | FLAC music to the classic MP3 of the Flash games era (formerly EternalFlash) |
 | **EternalAtalhos** | key combinations that open your programs |
 | **Acervo** | a tracker for digitizations, VHS tapes, remuxes and recovered videos |
 

@@ -139,6 +139,11 @@ class GitHubFalso:
         if not r:
             return nao
         resto = m.group(2)
+        if resto == "" and metodo == "PATCH":                # troca de nome
+            del self.repos[r.nome.lower()]
+            r.nome, r.descricao = r.nome.split("/")[0] + "/" + d["name"], d.get("description")
+            self.repos[r.nome.lower()] = r
+            return 200, r.info()
         if resto == "":
             return 200, r.info()
         if resto.startswith("/git/") and not r.refs:
